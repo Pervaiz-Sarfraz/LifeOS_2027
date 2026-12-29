@@ -53,7 +53,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Database unavailable." }, { status: 503 });
   }
 
-  const rl = await checkDistributedRateLimit(supabase, "ai_confirm", 20, 60);
+  const rl = await checkDistributedRateLimit(supabase, "ai_confirm");
   if (!rl.allowed) {
     return rateLimitExceededResponse(rl);
   }

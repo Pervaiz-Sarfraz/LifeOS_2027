@@ -26,11 +26,13 @@ export async function POST(request: Request) {
   }
 
   const supabase = await createClient();
-  if (supabase) {
-    const rl = await checkDistributedRateLimit(supabase, "ai_extract", 15, 60);
-    if (!rl.allowed) {
-      return rateLimitExceededResponse(rl);
-    }
+  if (!supabase) {
+    return NextResponse.json({ error: "Database unavailable." }, { status: 503 });
+  }
+
+  const rl = await checkDistributedRateLimit(supabase, "ai_extract");
+  if (!rl.allowed) {
+    return rateLimitExceededResponse(rl);
   }
 
   let body: unknown;
@@ -60,32 +62,29 @@ export async function POST(request: Request) {
   } = {};
 
   if (parsed.data.mode === "daily_plan" || parsed.data.mode === "summary") {
-    const supabase = await createClient();
-    if (supabase) {
-      const [{ data: goals }, { data: tasks }, { data: activities }] = await Promise.all([
-        supabase
-          .from("goals")
-          .select("id, title")
-          .eq("workspace_id", ctx.workspaceId)
-          .is("archived_at", null)
-          .limit(10),
-        supabase
-          .from("tasks")
-          .select("id, title, priority, status")
-          .eq("workspace_id", ctx.workspaceId)
-          .is("archived_at", null)
-          .limit(20),
-        supabase
-          .from("activity_entries")
-          .select("title, duration_minutes, status")
-          .eq("workspace_id", ctx.workspaceId)
-          .eq("activity_date", localDate)
-          .limit(20),
-      ]);
-      minimalContext.goals = goals ?? [];
-      minimalContext.tasks = tasks ?? [];
-      minimalContext.activitiesToday = activities ?? [];
-    }
+    const [{ data: goals }, { data: tasks }, { data: activities }] = await Promise.all([
+      supabase
+        .from("goals")
+        .select("id, title")
+        .eq("workspace_id", ctx.workspaceId)
+        .is("archived_at", null)
+        .limit(10),
+      supabase
+        .from("tasks")
+        .select("id, title, priority, status")
+        .eq("workspace_id", ctx.workspaceId)
+        .is("archived_at", null)
+        .limit(20),
+      supabase
+        .from("activity_entries")
+        .select("title, duration_minutes, status")
+        .eq("workspace_id", ctx.workspaceId)
+        .eq("activity_date", localDate)
+        .limit(20),
+    ]);
+    minimalContext.goals = goals ?? [];
+    minimalContext.tasks = tasks ?? [];
+    minimalContext.activitiesToday = activities ?? [];
   }
 
   try {

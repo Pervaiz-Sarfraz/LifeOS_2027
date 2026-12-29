@@ -38,7 +38,7 @@ export async function GET() {
     return NextResponse.json({ error: "Database unavailable." }, { status: 503 });
   }
 
-  const rl = await checkDistributedRateLimit(supabase, "workspace_export", 5, 300);
+  const rl = await checkDistributedRateLimit(supabase, "workspace_export");
   if (!rl.allowed) {
     return rateLimitExceededResponse(rl);
   }
