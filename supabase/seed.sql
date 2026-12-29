@@ -1,0 +1,17 @@
+-- =============================================================================
+-- LifeOS 2027 — Development Seed File
+-- =============================================================================
+-- IMPORTANT:
+-- Do NOT insert fake activity into real user accounts.
+-- New user workspaces automatically receive the 8 default life categories via
+-- the `public.provision_user_workspace()` database function defined in
+-- migration 20261229000002_rls_and_provisioning.sql.
+--
+-- To test multi-tenant isolation locally, create two real test accounts
+-- (User A and User B) via Supabase Auth (Studio or `supabase.auth.signUp`)
+-- and run:
+--   tests/security/rls-isolation.test.ts
+-- with TEST_USER_A_EMAIL / TEST_USER_A_PASSWORD and
+-- TEST_USER_B_EMAIL / TEST_USER_B_PASSWORD configured in your environment.
+-- =============================================================================
+SELECT 'No automatic fake production seed data inserted.' AS info;

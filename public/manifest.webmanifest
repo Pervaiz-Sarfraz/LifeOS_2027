@@ -1,0 +1,19 @@
+{
+  "name": "LifeOS 2027 — Personal Operating System",
+  "short_name": "LifeOS",
+  "description": "Private, multi-tenant personal operating system for planning, goals, habits, focus, reflection, and AI-assisted capture.",
+  "start_url": "/dashboard",
+  "display": "standalone",
+  "background_color": "#06090f",
+  "theme_color": "#10b981",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["productivity", "lifestyle"]
+}
