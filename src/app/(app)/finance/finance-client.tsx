@@ -164,6 +164,69 @@ export function FinanceClient({
           </div>
         )}
       </div>
+
+      {/* Recent Income & Expenses Ledger */}
+      <div className="grid gap-5 lg:grid-cols-2">
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm">Recent Income</CardTitle>
+            <CardDescription>{income.length} recorded entries</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-2 text-xs">
+            {income.length === 0 ? (
+              <p className="text-slate-500">No income entries recorded yet.</p>
+            ) : (
+              income.slice(0, 10).map((entry) => (
+                <div
+                  key={entry.id}
+                  className="flex items-center justify-between border-b border-slate-800/70 pb-2 last:border-0 last:pb-0"
+                >
+                  <div className="min-w-0 pr-2">
+                    <p className="truncate font-medium text-slate-200">{entry.title}</p>
+                    <p className="text-[11px] text-slate-500">
+                      {entry.entry_date}
+                      {entry.category ? ` · ${entry.category}` : ""}
+                    </p>
+                  </div>
+                  <span className="shrink-0 font-semibold text-emerald-400">
+                    {formatCurrency(Number(entry.amount), entry.currency)}
+                  </span>
+                </div>
+              ))
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm">Recent Expenses</CardTitle>
+            <CardDescription>{expenses.length} recorded entries</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-2 text-xs">
+            {expenses.length === 0 ? (
+              <p className="text-slate-500">No expense entries recorded yet.</p>
+            ) : (
+              expenses.slice(0, 10).map((entry) => (
+                <div
+                  key={entry.id}
+                  className="flex items-center justify-between border-b border-slate-800/70 pb-2 last:border-0 last:pb-0"
+                >
+                  <div className="min-w-0 pr-2">
+                    <p className="truncate font-medium text-slate-200">{entry.title}</p>
+                    <p className="text-[11px] text-slate-500">
+                      {entry.entry_date}
+                      {entry.category ? ` · ${entry.category}` : ""}
+                    </p>
+                  </div>
+                  <span className="shrink-0 font-semibold text-rose-300">
+                    {formatCurrency(Number(entry.amount), entry.currency)}
+                  </span>
+                </div>
+              ))
+            )}
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }

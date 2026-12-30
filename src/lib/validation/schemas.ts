@@ -305,3 +305,115 @@ export const aiExtractionResponseSchema = z.object({
 
 export type AIExtractionResponse = z.infer<typeof aiExtractionResponseSchema>;
 export type AIDraftItem = AIExtractionResponse["drafts"][number];
+
+// --- Voice-First Daily Life Manager Analysis Schemas ---
+export const dailyCompletedTaskSchema = z.object({
+  matched_task_id: optionalUuidSchema,
+  title: z.string().trim().min(1).max(240),
+  completion_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  goal_id: optionalUuidSchema,
+  confidence: z.enum(["high", "medium", "low"]).default("medium"),
+  note: z.string().max(500).nullable().optional(),
+});
+
+export const dailyNewTaskSchema = z.object({
+  title: z.string().trim().min(1).max(240),
+  priority: prioritySchema.default("medium"),
+  due_date: optionalDateSchema,
+  goal_id: optionalUuidSchema,
+  description: z.string().max(1000).nullable().optional(),
+});
+
+export const dailyUpdatedTaskSchema = z.object({
+  matched_task_id: optionalUuidSchema,
+  title: z.string().trim().min(1).max(240),
+  status: z.enum(["todo", "in_progress"]).default("todo"),
+  new_due_date: optionalDateSchema,
+  reason: z.string().max(500).nullable().optional(),
+});
+
+export const dailyGoalProgressSchema = z.object({
+  action: z.enum(["update_existing", "create_new"]).default("update_existing"),
+  matched_goal_id: optionalUuidSchema,
+  title: z.string().trim().min(1).max(200),
+  progress_delta_note: z.string().max(500).nullable().optional(),
+  suggested_progress_percent: z.number().min(0).max(100).nullable().optional(),
+  suggested_milestones: z.array(z.string().trim().min(1).max(200)).max(6).default([]),
+});
+
+export const dailyMilestoneUpdateSchema = z.object({
+  matched_milestone_id: optionalUuidSchema,
+  goal_id: optionalUuidSchema,
+  title: z.string().trim().min(1).max(200),
+  status: z.enum(["completed", "pending", "in_progress"]).default("completed"),
+  due_date: optionalDateSchema,
+});
+
+export const dailyHabitLogSchema = z.object({
+  matched_habit_id: optionalUuidSchema,
+  title: z.string().trim().min(1).max(160),
+  completed: z.boolean(),
+  log_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  note: z.string().max(400).nullable().optional(),
+});
+
+export const dailyActivityLogSchema = z.object({
+  title: z.string().trim().min(1).max(240),
+  activity_type: activityTypeSchema.default("other"),
+  status: activityStatusSchema.default("completed"),
+  activity_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  duration_minutes: z.number().int().min(0).max(1440).nullable().optional(),
+  goal_id: optionalUuidSchema,
+  description: z.string().max(1000).nullable().optional(),
+});
+
+export const dailyWellnessSchema = z.object({
+  sleep_hours: z.number().min(0).max(24).nullable().optional(),
+  sleep_quality: z.enum(["poor", "fair", "good", "great"]).nullable().optional(),
+  energy_score: z.number().int().min(1).max(5).nullable().optional(),
+  mood_score: z.number().int().min(1).max(5).nullable().optional(),
+  exercise_note: z.string().max(500).nullable().optional(),
+  physical_condition: z.string().max(500).nullable().optional(),
+});
+
+export const dailyTomorrowItemSchema = z.object({
+  title: z.string().trim().min(1).max(240),
+  priority: prioritySchema.default("medium"),
+  time_hint: z.string().max(80).nullable().optional(),
+  reason: z.string().max(400).nullable().optional(),
+});
+
+export const dailyAnalysisResponseSchema = z.object({
+  summary: z.string().max(2000),
+  achievements: z.array(z.string().max(400)).max(20).default([]),
+  unfinished_work: z.array(z.string().max(400)).max(20).default([]),
+  challenges: z.array(z.string().max(400)).max(20).default([]),
+  recommendations: z.array(z.string().max(400)).max(15).default([]),
+  clarifications: z.array(z.string().max(400)).max(10).default([]),
+  completed_tasks: z.array(dailyCompletedTaskSchema).max(25).default([]),
+  new_tasks: z.array(dailyNewTaskSchema).max(25).default([]),
+  updated_tasks: z.array(dailyUpdatedTaskSchema).max(25).default([]),
+  goal_progress: z.array(dailyGoalProgressSchema).max(15).default([]),
+  milestones: z.array(dailyMilestoneUpdateSchema).max(20).default([]),
+  habits: z.array(dailyHabitLogSchema).max(20).default([]),
+  activities: z.array(dailyActivityLogSchema).max(30).default([]),
+  wellness: dailyWellnessSchema.nullable().optional(),
+  tomorrows_plan: z.array(dailyTomorrowItemSchema).max(15).default([]),
+});
+
+export type DailyAnalysisResponse = z.infer<typeof dailyAnalysisResponseSchema>;
+
+export const applyDailyAnalysisSchema = z.object({
+  conversation_id: optionalUuidSchema,
+  log_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  save_daily_summary: z.boolean().default(true),
+  completed_tasks: z.array(dailyCompletedTaskSchema).max(25).default([]),
+  new_tasks: z.array(dailyNewTaskSchema).max(25).default([]),
+  updated_tasks: z.array(dailyUpdatedTaskSchema).max(25).default([]),
+  goal_progress: z.array(dailyGoalProgressSchema).max(15).default([]),
+  milestones: z.array(dailyMilestoneUpdateSchema).max(20).default([]),
+  habits: z.array(dailyHabitLogSchema).max(20).default([]),
+  activities: z.array(dailyActivityLogSchema).max(30).default([]),
+  wellness: dailyWellnessSchema.nullable().optional(),
+  rejected_count: z.number().int().min(0).max(200).default(0),
+});
