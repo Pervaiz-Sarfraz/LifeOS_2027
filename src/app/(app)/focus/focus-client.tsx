@@ -37,9 +37,8 @@ export function FocusClient({
   goals: Pick<Goal, "id" | "title">[];
 }) {
   const [active, setActive] = useState<FocusSession | null>(initialActive);
-  const [elapsed, setElapsed] = useState<number>(() =>
-    initialActive ? calculateFocusElapsedSeconds(initialActive) : 0
-  );
+  // Initialize to 0 so SSR and client hydration always match; sync after mount in useEffect.
+  const [elapsed, setElapsed] = useState<number>(0);
   const [taskId, setTaskId] = useState("");
   const [goalId, setGoalId] = useState("");
   const [notes, setNotes] = useState(initialActive?.notes ?? "");

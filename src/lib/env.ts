@@ -32,6 +32,7 @@ export function getAIProviderConfig(): {
 export function isGoogleCalendarConfigured(): boolean {
   return Boolean(
     process.env.GOOGLE_CLIENT_ID?.trim() &&
-      process.env.GOOGLE_CLIENT_SECRET?.trim()
+      process.env.GOOGLE_CLIENT_SECRET?.trim() &&
+      (process.env.TOKEN_ENCRYPTION_KEY?.trim() ?? "").length >= 16
   );
 }

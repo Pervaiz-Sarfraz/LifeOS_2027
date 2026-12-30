@@ -59,10 +59,11 @@ test.describe("Phase 2 E2E Coverage — Finance, Calendar, Vision, Reviews, Sett
       await entryForm.locator('input[name="amount"]').fill("12345");
       await entryForm.getByRole("button", { name: /save entry/i }).click();
 
-      // Verify persistence on reload
+      // Verify persistence on reload (both summary KPI and Recent Income ledger)
       await page.reload();
       await expect(page.getByText(goalTitle)).toBeVisible();
-      await expect(page.getByText(/12,345/)).toBeVisible();
+      await expect(page.getByText(/12,345/).first()).toBeVisible();
+      await expect(page.getByText(entryTitle)).toBeVisible();
 
       // Cross-tenant isolation check via User B
       if (canRunCrossTenant) {
@@ -171,7 +172,7 @@ test.describe("Phase 2 E2E Coverage — Finance, Calendar, Vision, Reviews, Sett
       await page.locator('textarea[name="wins"]').fill(winsText);
       await page.locator('textarea[name="lessons"]').fill("Keep automated tests running.");
       await page.getByRole("button", { name: /save review/i }).click();
-      await expect(page.getByRole("status")).toBeVisible();
+      await expect(page.getByText(/Saved weekly review/i)).toBeVisible();
 
       await page.reload();
       await expect(page.getByText(winsText)).toBeVisible();

@@ -16,6 +16,11 @@
    - `AI_PROVIDER` (`manual` or `groq`)
    - `GROQ_API_KEY` (server-only secret, optional)
    - `GROQ_MODEL` (`openai/gpt-oss-20b`)
+   - *(Optional Google Calendar OAuth)*:
+     - `GOOGLE_CLIENT_ID`
+     - `GOOGLE_CLIENT_SECRET`
+     - `GOOGLE_REDIRECT_URI` — Local: `http://localhost:3000/api/calendar/google/callback` · Production: `https://<your-domain>/api/calendar/google/callback`
+     - `TOKEN_ENCRYPTION_KEY` (server-only 64-hex-char AES-256-GCM key for encrypting OAuth tokens at rest)
 4. Run locally before deploying:
    ```powershell
    npm run typecheck

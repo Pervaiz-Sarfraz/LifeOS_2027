@@ -127,11 +127,11 @@ test.describe("Authenticated LifeOS 2027 E2E Flows", () => {
     const completedRow = page.locator("div.rounded-xl").filter({ hasText: title }).first();
     await completedRow.getByRole("button", { name: /reopen task/i }).click();
 
-    // Archive cleanup
+    // Archive cleanup (allow remote Supabase roundtrip + Next.js revalidatePath)
     await page.getByRole("button", { name: "All", exact: true }).click();
     const cleanupRow = page.locator("div.rounded-xl").filter({ hasText: title }).first();
     await cleanupRow.getByRole("button", { name: /archive task/i }).click();
-    await expect(page.getByText(title)).toHaveCount(0);
+    await expect(page.getByText(title)).toHaveCount(0, { timeout: 20_000 });
   });
 
   test("Goals & Milestones CRUD: create, add milestone, toggle progress, reload, archive cleanup", async ({
@@ -244,6 +244,13 @@ test.describe("Authenticated LifeOS 2027 E2E Flows", () => {
     await loginAsTestUser(page);
     await page.goto("/focus");
 
+    // If a previous interrupted run left an active session, finish it first so Start Focus is available
+    const finishBtn = page.getByRole("button", { name: /finish & save/i });
+    if (await finishBtn.isVisible({ timeout: 2_000 }).catch(() => false)) {
+      await finishBtn.click();
+      await expect(page.getByText("READY")).toBeVisible();
+    }
+
     const note = `E2E Focus ${Date.now()}`;
     await page.locator("#focus-notes").fill(note);
     await page.getByRole("button", { name: /start focus/i }).click();
@@ -272,7 +279,7 @@ test.describe("Authenticated LifeOS 2027 E2E Flows", () => {
       .fill("I studied React for two hours today.");
     await page.getByRole("button", { name: /generate draft/i }).click();
 
-    await expect(page.getByText(/Review Editable Drafts/i)).toBeVisible();
+    await expect(page.getByText(/Review Editable Drafts/i)).toBeVisible({ timeout: 20_000 });
     await expect(page.getByRole("button", { name: /confirm & save all/i })).toBeVisible();
     await expect(page.getByText("120 min")).toBeVisible();
 
