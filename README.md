@@ -49,12 +49,15 @@ Open http://localhost:3000.
 
 ## Documentation
 
+- [Project Audit & Pre-Launch Report](docs/PROJECT-AUDIT-REPORT.md)
+- [Design System (Lime Horizon)](docs/DESIGN.md)
 - [Setup Guide (Windows + PowerShell)](docs/SETUP.md)
 - [Database Schema & Migrations](docs/DATABASE.md)
 - [Security, Multi-Tenancy & RLS](docs/SECURITY.md)
 - [AI Integration (Groq & Manual Fallback)](docs/AI-INTEGRATION.md)
 - [Deployment Guide](docs/DEPLOYMENT.md)
 - [Testing Guide](docs/TESTING.md)
+- Product & Architecture Specs: `docs/specs/`
 
 ## Commands
 

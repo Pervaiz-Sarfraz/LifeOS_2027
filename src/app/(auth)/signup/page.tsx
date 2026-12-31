@@ -85,7 +85,7 @@ export default function SignupPage() {
     <div className="flex min-h-screen items-center justify-center bg-[#06090f] px-4 py-12 lifeos-glow">
       <Card className="w-full max-w-md border-slate-800/90 bg-[#0c121b]">
         <CardHeader className="items-center text-center">
-          <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-xl border border-emerald-500/40 bg-emerald-500/15 text-emerald-400">
+          <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-xl bg-[#c7f042] text-[#0c0e09] shadow-[0_8px_20px_-8px_rgba(199,240,66,0.6)]">
             <Compass className="h-5 w-5" />
           </div>
           <CardTitle className="text-xl">Create your private LifeOS</CardTitle>

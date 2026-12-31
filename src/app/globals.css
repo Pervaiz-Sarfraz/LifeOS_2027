@@ -1,84 +1,424 @@
 @import "tailwindcss";
 
 @theme {
-  --color-background: #06090f;
-  --color-foreground: #e8eef5;
-  --color-surface: #0c121b;
-  --color-surface-elevated: #111926;
-  --color-surface-hover: #162030;
-  --color-border: #1e293b;
-  --color-border-subtle: #151f2e;
-  --color-muted: #94a3b8;
-  --color-muted-foreground: #64748b;
-  --color-accent: #10b981;
-  --color-accent-hover: #059669;
-  --color-accent-teal: #14b8a6;
-  --color-accent-cyan: #06b6d4;
-  --color-danger: #f43f5e;
-  --color-warning: #f59e0b;
-  --color-info: #38bdf8;
+  /* Lime Horizon / Obsidian Sun unified palette */
+  --color-background: #0b0c0b;
+  --color-foreground: #f3f5f0;
+  --color-surface: #141614;
+  --color-surface-elevated: #1c201b;
+  --color-surface-hover: #232821;
+  --color-border: rgba(199, 240, 66, 0.14);
+  --color-border-subtle: rgba(255, 255, 255, 0.07);
+  --color-muted: #9da698;
+  --color-muted-foreground: #747d70;
+
+  /* Remap slate scale into matte obsidian-sage charcoal so every module matches seamlessly */
+  --color-slate-950: #090a09;
+  --color-slate-900: #141614;
+  --color-slate-800: #222621;
+  --color-slate-700: #333931;
+  --color-slate-600: #4c5449;
+  --color-slate-500: #778073;
+  --color-slate-400: #9da698;
+  --color-slate-300: #c6cec2;
+  --color-slate-200: #e2e7df;
+  --color-slate-100: #f1f4ef;
+  --color-slate-50: #f8faf7;
+
+  /* Lime Horizon Accents */
+  --color-lime-sun: #c7f042;
+  --color-lime-bright: #d4f760;
+  --color-lime-deep: #96be25;
+  --color-accent: #c7f042;
+  --color-accent-hover: #b6de33;
+  --color-accent-teal: #58b89a;
+  --color-accent-cyan: #6ec1dc;
+  --color-solar: #c7f042;
+  --color-water: #6ec1dc;
+  --color-water-deep: #2f7f9e;
+  --color-danger: #f06d6d;
+  --color-warning: #e8b84a;
+  --color-info: #6ec1dc;
+
   --font-sans: var(--font-inter), "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-display: var(--font-sora), "Sora", ui-sans-serif, system-ui, sans-serif;
 }
 
 @layer base {
   html {
     color-scheme: dark;
-    background-color: #06090f;
-    color: #e8eef5;
+    background-color: #0b0c0b;
+    color: #f3f5f0;
   }
 
   body {
-    background-color: #06090f;
-    color: #e8eef5;
+    background-color: #0b0c0b;
+    color: #f3f5f0;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     -webkit-font-smoothing: antialiased;
     overflow-x: hidden;
   }
 
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+  }
+
   *:focus-visible {
-    outline: 2px solid #10b981;
+    outline: 2px solid #c7f042;
     outline-offset: 2px;
   }
 
-  /* Subtle dark scrollbars */
   ::-webkit-scrollbar {
     width: 8px;
     height: 8px;
   }
   ::-webkit-scrollbar-track {
-    background: #06090f;
+    background: #0b0c0b;
   }
   ::-webkit-scrollbar-thumb {
-    background: #1e293b;
+    background: #2b3129;
     border-radius: 9999px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #334155;
+    background: #3d463a;
   }
 }
 
-/* Restrained ambient glow for hero/cards */
+/* ============================================================
+   Unified Matte Obsidian + Acid-Lime Horizon Canvas
+   ============================================================ */
+.lime-obsidian-canvas,
 .lifeos-glow {
-  background: radial-gradient(
-    ellipse 60% 40% at 50% -10%,
-    rgba(16, 185, 129, 0.14),
-    rgba(20, 184, 166, 0.05) 45%,
-    transparent 75%
-  );
+  background-color: #0b0c0b;
+  color: #f3f5f0;
+  background-image:
+    radial-gradient(
+      ellipse 70% 42% at 50% -14%,
+      rgba(199, 240, 66, 0.14),
+      rgba(116, 154, 42, 0.06) 44%,
+      transparent 76%
+    ),
+    radial-gradient(
+      ellipse 44% 32% at 88% 12%,
+      rgba(199, 240, 66, 0.06),
+      transparent 70%
+    ),
+    radial-gradient(
+      ellipse 40% 30% at 8% 24%,
+      rgba(110, 193, 220, 0.05),
+      transparent 72%
+    );
+  background-attachment: fixed;
+}
+
+.lime-grid {
+  background-image:
+    linear-gradient(rgba(199, 240, 66, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(199, 240, 66, 0.03) 1px, transparent 1px);
+  background-size: 52px 52px;
+  mask-image: radial-gradient(ellipse 80% 70% at 50% 18%, black 18%, transparent 82%);
+}
+
+/* Unify legacy hardcoded surface backgrounds inside inner routes */
+[class*="bg-[#06090f]"] {
+  background-color: #0b0c0b !important;
+}
+[class*="bg-[#080d14]"] {
+  background-color: #101210 !important;
+}
+[class*="bg-[#0c121b]"] {
+  background-color: #141714 !important;
 }
 
 .lifeos-card {
-  background-color: #0c121b;
-  border: 1px solid #1e293b;
-  border-radius: 0.875rem;
+  background-color: #141614;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 1rem;
 }
 
-.lifeos-card-hover {
-  transition: border-color 160ms ease, background-color 160ms ease;
+/* ============================================================
+   Interactive Spotlight Solar Card (Lime Horizon)
+   ============================================================ */
+.solar-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 1rem;
+  background: linear-gradient(160deg, rgba(24, 27, 23, 0.96), rgba(18, 20, 17, 0.98));
+  border: 1px solid var(--solar-base-border, rgba(255, 255, 255, 0.08));
+  color: #f3f5f0;
+  box-shadow: 0 10px 28px -20px rgba(0, 0, 0, 0.8);
+  transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(0);
+  transition:
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 240ms ease,
+    box-shadow 260ms ease;
+  will-change: transform;
 }
-.lifeos-card-hover:hover {
-  border-color: rgba(16, 185, 129, 0.35);
-  background-color: #0f1722;
+
+.solar-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 240ms ease;
+  background: radial-gradient(
+    300px circle at var(--mx, 50%) var(--my, 0%),
+    var(--solar-inner, rgba(199, 240, 66, 0.14)),
+    var(--solar-mid, rgba(199, 240, 66, 0.04)) 42%,
+    transparent 72%
+  );
+  z-index: 1;
+}
+
+.solar-card::after {
+  content: "";
+  position: absolute;
+  top: -55%;
+  left: -30%;
+  width: 160%;
+  height: 120%;
+  pointer-events: none;
+  opacity: 0;
+  transform: rotate(-18deg) translateY(-10%);
+  background: conic-gradient(
+    from 142deg at 50% 0%,
+    transparent 0deg,
+    var(--solar-ray, rgba(199, 240, 66, 0.13)) 14deg,
+    transparent 34deg,
+    var(--solar-ray-2, rgba(212, 247, 96, 0.08)) 48deg,
+    transparent 70deg
+  );
+  filter: blur(10px);
+  transition: opacity 300ms ease, transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+  z-index: 1;
+}
+
+.solar-card:hover {
+  transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(-2px);
+  border-color: var(--solar-border, rgba(199, 240, 66, 0.42));
+  box-shadow: 0 18px 36px -22px var(--solar-shadow, rgba(199, 240, 66, 0.25));
+}
+
+.solar-card:hover::before {
+  opacity: 1;
+}
+
+.solar-card:hover::after {
+  opacity: 1;
+  transform: rotate(-12deg) translateY(5%);
+}
+
+.solar-card-inner {
+  position: relative;
+  z-index: 2;
+}
+
+/* Variants tuned for Lime Horizon */
+.solar-variant-lime,
+.solar-variant-solar,
+.solar-variant-coral {
+  --solar-base-border: rgba(199, 240, 66, 0.16);
+  --solar-inner: rgba(199, 240, 66, 0.16);
+  --solar-mid: rgba(199, 240, 66, 0.05);
+  --solar-ray: rgba(199, 240, 66, 0.16);
+  --solar-ray-2: rgba(212, 247, 96, 0.09);
+  --solar-border: rgba(199, 240, 66, 0.48);
+  --solar-shadow: rgba(199, 240, 66, 0.26);
+}
+
+.solar-variant-emerald {
+  --solar-base-border: rgba(88, 184, 154, 0.18);
+  --solar-inner: rgba(88, 184, 154, 0.16);
+  --solar-mid: rgba(199, 240, 66, 0.04);
+  --solar-ray: rgba(88, 184, 154, 0.15);
+  --solar-ray-2: rgba(199, 240, 66, 0.07);
+  --solar-border: rgba(88, 184, 154, 0.45);
+  --solar-shadow: rgba(88, 184, 154, 0.22);
+}
+
+.solar-variant-water {
+  --solar-base-border: rgba(110, 193, 220, 0.18);
+  --solar-inner: rgba(110, 193, 220, 0.16);
+  --solar-mid: rgba(199, 240, 66, 0.03);
+  --solar-ray: rgba(110, 193, 220, 0.15);
+  --solar-ray-2: rgba(199, 240, 66, 0.06);
+  --solar-border: rgba(110, 193, 220, 0.46);
+  --solar-shadow: rgba(110, 193, 220, 0.22);
+}
+
+.solar-variant-neutral {
+  --solar-base-border: rgba(255, 255, 255, 0.08);
+  --solar-inner: rgba(199, 240, 66, 0.12);
+  --solar-mid: rgba(255, 255, 255, 0.03);
+  --solar-ray: rgba(199, 240, 66, 0.11);
+  --solar-ray-2: rgba(110, 193, 220, 0.05);
+  --solar-border: rgba(199, 240, 66, 0.34);
+  --solar-shadow: rgba(199, 240, 66, 0.18);
+}
+
+/* ============================================================
+   Keyframe Animations
+   ============================================================ */
+@keyframes solar-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes marquee-scroll {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes sun-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes wave-drift {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes bubble-rise {
+  0% {
+    transform: translateY(0) scale(0.6);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translateY(-96px) scale(1.1);
+    opacity: 0;
+  }
+}
+
+@keyframes stream-pour {
+  0% {
+    opacity: 0;
+    transform: scaleY(0);
+  }
+  18% {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+  82% {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleY(0.15);
+  }
+}
+
+@keyframes splash-ring {
+  0% {
+    transform: scale(0.4);
+    opacity: 0.85;
+  }
+  100% {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+
+@keyframes subtle-pulse {
+  0%,
+  100% {
+    opacity: 0.65;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes bird-drift {
+  0%,
+  100% {
+    transform: translateX(0) translateY(0);
+  }
+  50% {
+    transform: translateX(6px) translateY(-3px);
+  }
+}
+
+.animate-solar-rise {
+  animation: solar-rise 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-dialog-in {
+  animation: dialog-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-marquee {
+  animation: marquee-scroll 26s linear infinite;
+}
+
+.animate-sun-spin {
+  animation: sun-spin 50s linear infinite;
+}
+
+.animate-wave-slow {
+  animation: wave-drift 6.8s linear infinite;
+}
+
+.animate-wave-fast {
+  animation: wave-drift 4.4s linear infinite reverse;
+}
+
+.animate-bubble {
+  animation: bubble-rise 2.4s ease-in infinite;
+}
+
+.animate-pour-stream {
+  transform-origin: top center;
+  animation: stream-pour 650ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-splash-ring {
+  transform-origin: center;
+  animation: splash-ring 650ms ease-out forwards;
+}
+
+.animate-subtle-pulse {
+  animation: subtle-pulse 3.4s ease-in-out infinite;
+}
+
+.animate-bird-drift {
+  animation: bird-drift 5.5s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -89,5 +429,8 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+  .solar-card {
+    transform: none !important;
   }
 }

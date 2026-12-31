@@ -24,12 +24,14 @@ export function ActionReviewPanel({
   analysis,
   conversationId,
   logDate,
+  requestId,
   onApplied,
   onReject,
 }: {
   analysis: DailyAnalysisResponse;
   conversationId: string | null;
   logDate: string;
+  requestId: string;
   onApplied: (msg: string) => void;
   onReject: () => void;
 }) {
@@ -84,9 +86,15 @@ export function ActionReviewPanel({
     const keep = (sel: boolean) => (selectAll ? true : sel);
 
     const payload = {
+      request_id: requestId,
       conversation_id: conversationId,
       log_date: logDate,
       save_daily_summary: true,
+      achievements: analysis.achievements,
+      unfinished_work: analysis.unfinished_work,
+      challenges: analysis.challenges,
+      recommendations: analysis.recommendations,
+      tomorrows_plan: analysis.tomorrows_plan,
       completed_tasks: completedTasks.filter((x) => keep(x.selected)).map((x) => x.item),
       new_tasks: newTasks.filter((x) => keep(x.selected)).map((x) => x.item),
       updated_tasks: updatedTasks.filter((x) => keep(x.selected)).map((x) => x.item),
@@ -164,6 +172,55 @@ export function ActionReviewPanel({
       {error ? (
         <div role="alert" className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200">
           {error}
+        </div>
+      ) : null}
+
+      {analysis.achievements.length > 0 ||
+      analysis.unfinished_work.length > 0 ||
+      analysis.challenges.length > 0 ? (
+        <div className="grid gap-3 md:grid-cols-3">
+          {analysis.achievements.length > 0 ? (
+            <Card className="border-[#58b89a]/28 bg-[#141a16]">
+              <CardHeader className="pb-2">
+                <CardTitle className="flex items-center gap-2 text-xs text-[#8fd9c1]">
+                  <CheckCircle2 className="h-3.5 w-3.5" /> What you achieved
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-1.5 text-xs text-[#e2e7df]">
+                {analysis.achievements.map((item, i) => (
+                  <p key={i} className="leading-relaxed">• {item}</p>
+                ))}
+              </CardContent>
+            </Card>
+          ) : null}
+          {analysis.unfinished_work.length > 0 ? (
+            <Card className="border-[#c7f042]/28 bg-[#171912]">
+              <CardHeader className="pb-2">
+                <CardTitle className="flex items-center gap-2 text-xs text-[#d8f778]">
+                  <RotateCcw className="h-3.5 w-3.5" /> What you&apos;re lacking
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-1.5 text-xs text-[#e2e7df]">
+                {analysis.unfinished_work.map((item, i) => (
+                  <p key={i} className="leading-relaxed">• {item}</p>
+                ))}
+              </CardContent>
+            </Card>
+          ) : null}
+          {analysis.challenges.length > 0 ? (
+            <Card className="border-rose-400/25 bg-[#1a1414]">
+              <CardHeader className="pb-2">
+                <CardTitle className="flex items-center gap-2 text-xs text-rose-200">
+                  <AlertTriangle className="h-3.5 w-3.5" /> Challenges / Energy drainers
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-1.5 text-xs text-[#e2e7df]">
+                {analysis.challenges.map((item, i) => (
+                  <p key={i} className="leading-relaxed">• {item}</p>
+                ))}
+              </CardContent>
+            </Card>
+          ) : null}
         </div>
       ) : null}
 
@@ -409,19 +466,46 @@ export function ActionReviewPanel({
           </CardHeader>
           <CardContent className="space-y-2 text-xs">
             {goalProgress.map((entry, idx) => (
-              <div key={`g-${idx}`} className="flex items-center gap-2 rounded-lg border border-slate-800 bg-slate-900/40 p-2.5">
-                <input
-                  type="checkbox"
-                  checked={entry.selected}
-                  onChange={(e) =>
-                    setGoalProgress((prev) =>
-                      prev.map((x, i) => (i === idx ? { ...x, selected: e.target.checked } : x))
-                    )
-                  }
-                  className="h-4 w-4 accent-emerald-500"
-                />
-                <span className="flex-1 text-slate-200">{entry.item.title}</span>
-                <Badge variant="default">{entry.item.action.replace("_", " ")}</Badge>
+              <div key={`g-${idx}`} className="space-y-1.5 rounded-xl border border-white/10 bg-[#101210]/80 p-3">
+                <div className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={entry.selected}
+                    onChange={(e) =>
+                      setGoalProgress((prev) =>
+                        prev.map((x, i) => (i === idx ? { ...x, selected: e.target.checked } : x))
+                      )
+                    }
+                    className="h-4 w-4 accent-[#c7f042]"
+                  />
+                  <Input
+                    value={entry.item.title}
+                    onChange={(e) =>
+                      setGoalProgress((prev) =>
+                        prev.map((x, i) =>
+                          i === idx ? { ...x, item: { ...x.item, title: e.target.value } } : x
+                        )
+                      )
+                    }
+                    className="h-8 flex-1 text-xs"
+                  />
+                  {entry.item.suggested_progress_percent != null ? (
+                    <Badge variant="default">{entry.item.suggested_progress_percent}%</Badge>
+                  ) : null}
+                  <Badge variant="teal">
+                    {entry.item.action === "update_existing" ? "Update Goal" : "New Goal"}
+                  </Badge>
+                </div>
+                {entry.item.progress_delta_note ? (
+                  <p className="pl-6 text-[11px] leading-relaxed text-[#c6cec2]">
+                    {entry.item.progress_delta_note}
+                  </p>
+                ) : null}
+                {entry.item.suggested_milestones.length > 0 ? (
+                  <p className="pl-6 text-[11px] text-[#9da698]">
+                    Next milestones: {entry.item.suggested_milestones.join(" · ")}
+                  </p>
+                ) : null}
               </div>
             ))}
             {milestones.map((entry, idx) => (
