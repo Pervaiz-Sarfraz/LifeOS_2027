@@ -1,0 +1,109 @@
+Life planner design kit for Gemini
+
+Prepared by Claude, 31 December 2026. I assumed your planner is a web app (React or similar). I haven’t installed or tested the tools below.
+
+Start here
+
+The template look usually comes from asking a model to “make it modern”. Give it a specific visual idea, a design file and a way to criticise its own work.
+
+1. Save your current project in Git and make a new branch.
+2. Open it in Google Antigravity, which has replaced Gemini CLI for consumers. Use Gemini 4 Neon for design and planning if your plan includes it, and Gemini Helium for quick edits (model access by plan).
+3. Install two or three skills, not all of them. Their rules can contradict each other.
+4. Build only the Today screen in three of the directions below.
+5. Pick one, then apply it to the other screens.
+
+Skills and repos
+
+Put each skill folder (the one containing SKILL.md) in .agents/skills/ inside your project, then run /skills reload (install guide). Read a third-party skill before installing it, because your agent will follow its instructions.
+
+| Tool | What it does for you | How to get it |
+| Taste Skill | Pushes better layout, type, spacing and motion. Includes a redesign skill for existing apps | npx skills add https://github.com/Leonxlnx/taste-skill |
+| Frontend Design | Makes the model commit to a distinct visual direction | Copy skills/frontend-design from the repo |
+| GSAP Skills | Official animation guidance: timelines, scroll effects, performance | npx skills add greensock/gsap-skills |
+| Stitch Skills | Google Labs skills for generating screens and design files | See the repo |
+| Awesome DESIGN.md | Ready-made style files based on real websites | Copy one DESIGN.md into your project |
+| avoid-ai-design | Audits your existing screens for generic patterns | Clone into .agents/skills/ |
+
+My suggested set is Taste Skill (redesign), GSAP Skills and your own DESIGN.md. Add avoid-ai-design for a final cleanup.
+
+Animation and component libraries
+
+- Motion: the main choice for React. Use it for dragging, layout changes and tap feedback.
+- GSAP: for longer choreographed sequences.
+- Rive: interactive characters or objects that react to progress, such as a plant that grows.
+- React Bits, Magic UI, Aceternity UI: copy-in animated components. Many suit landing pages better than daily-use screens, so take only a few.
+- 21st.dev: a searchable gallery of community components.
+
+Where to find inspiration
+
+- Mobbin: screens and flows from real apps. Search habit, onboarding and calendar.
+- Godly and Awwwards: adventurous motion and layout.
+- Dribbble: colour and concept ideas, though many shots would not work as real apps.
+- Refero Styles: style files you can give to an agent.
+
+Take screenshots of three to five things you love and attach them to your prompt. Say what you like in each, for example “the way this card opens”.
+
+Seven design directions
+
+| Direction | Layout | Colours | Fonts | Signature interaction |
+| Day Orbit | A 24-hour circle, with routines as arcs | #161A3A #F5F7FF #FFB547 #6FD3FF | Sora, Inter Tight | Drag an arc to move or stretch a task |
+| Living Garden | Each goal is a plant in a garden you can explore | #E9F7EF #1F4D3A #FF7AA2 #FFD23F | Fraunces, Nunito | Completing habits grows the plant |
+| Metro Map | Goals are train lines and milestones are stations | #FFFFFF #14213D #E63946 #2A9D8F #FFBE0B | Overpass | The train moves to the next station |
+| Sky River | A vertical day timeline under a sky that follows the clock | #BDE0FE #FFC8A2 #5A4FCF #1D2240 | Outfit, Figtree | Scroll to travel from morning to night |
+| Desk Journal | A desk with movable notes, pages and stickers | #2F5D8C #FDFDF8 #FFE45E #F25F5C | Caveat (headings only), Atkinson Hyperlegible | Tear off a finished task |
+| Life Arcade | Chunky tiles, levels and daily quests | #5B2EFF #FFF200 #FF4FA3 #101014 | Bricolage Grotesque, DM Sans | Hold a button to fill and complete a quest |
+| Quiet Focus | One large current task, everything else tucked away | #EEF1F4 #22303C #3A7CA5 #81C3A7 | Newsreader, Instrument Sans | The screen clears as a focus session starts |
+
+For the most original result, try Day Orbit, Living Garden and Metro Map. Quiet Focus is the calmest for everyday use.
+
+Extra colour schemes for any layout
+
+| Name | Background | Text | Accent | Second accent |
+| Lagoon | #E6F6F8 | #0B3C49 | #00A6A6 | #F49D37 |
+| Plum Night | #24152F | #F8EFFF | #C77DFF | #7AE7C7 |
+| Citrus | #FFFDF2 | #232323 | #FF7A00 | #3BB273 |
+| Cobalt | #F4F6FF | #101A56 | #2541FF | #FF5D8F |
+
+Check text contrast, and use bright accents for shapes more than small text.
+
+Interactions for each part of the planner
+
+| Area | Idea |
+| Water | Tap a glass and watch the water level rise, with undo |
+| Meals | Drag food onto a plate for breakfast, lunch or dinner |
+| Focus | A shape slowly fills during the session |
+| Goals | Zoom from life area to goal to this week’s step |
+| Routine | Drag blocks on the timeline and let the others shift to fit |
+| Improvement | A weekly review as swipe cards: keep, change or drop |
+| Big wishes | A board you can pan around, where a wish can become a goal |
+
+Keep daily actions to one tap. Save large animations for milestones, keep routine feedback around 150 to 300 ms, and support the reduced-motion setting.
+
+Prompts to paste into Gemini
+
+1. Plan three directions
+
+Read my codebase. This is a life planner covering goals, daily routine, food, water, focus and self-improvement.
+Redesign only the Today screen. The current design looks like a generic AI template.
+Propose 3 very different directions: [Day Orbit], [Living Garden], [Metro Map].
+For each, give the layout, 4-6 hex colours, two fonts, one signature interaction, and the mobile version.
+Avoid purple gradients, grids of identical rounded cards, emoji as icons and fade-in on every section.
+Do not write code until I choose.
+
+2. Build the chosen one
+
+Build [direction] on a separate route. Keep my data and logic unchanged; change only the interface.
+First write DESIGN.md with colours, type, spacing, shapes and motion rules, then follow it.
+Use Motion for interactions. Use real sample content.
+Make it work on a 375px phone, with keyboard and with reduced motion.
+Include empty, loading, completed and missed-day states.
+
+3. Make it criticise itself
+
+Run the app and take screenshots at phone and desktop widths.
+Review them as a strict product designer. List the 5 weakest things, including anything that looks templated or takes too many taps.
+Fix those 5 only, then show before and after screenshots.
+
+Let users choose a look
+
+Store colours, fonts, corner shapes and motion speed as theme variables, so users can switch colour schemes easily. Different layouts take more work, so start with one layout and several themes, then add a second layout once people have used the first.

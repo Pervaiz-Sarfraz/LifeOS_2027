@@ -4,24 +4,24 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-medium transition-colors disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#06090f] cursor-pointer",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c7f042]/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0b0c0b] cursor-pointer",
   {
     variants: {
       variant: {
         default:
-          "bg-emerald-500 text-slate-950 hover:bg-emerald-400 shadow-sm shadow-emerald-500/20",
+          "bg-[#c7f042] text-[#0c0e09] font-semibold hover:bg-[#d4f760] shadow-[0_6px_18px_-8px_rgba(199,240,66,0.55)]",
         secondary:
-          "bg-slate-800/90 text-slate-100 border border-slate-700 hover:bg-slate-700/80",
+          "bg-[#1e221d] text-[#f3f5f0] border border-white/10 hover:bg-[#272c25]",
         outline:
-          "border border-slate-700/90 bg-transparent text-slate-200 hover:bg-slate-800/70 hover:text-white",
-        ghost: "text-slate-300 hover:bg-slate-800/70 hover:text-white",
+          "border border-white/14 bg-transparent text-[#e2e7df] hover:bg-[#1e221d] hover:border-[#c7f042]/45 hover:text-[#f8faf7]",
+        ghost: "text-[#b6bfb1] hover:bg-[#1c201b] hover:text-[#f3f5f0]",
         destructive:
-          "bg-rose-500/15 text-rose-300 border border-rose-500/30 hover:bg-rose-500/25",
+          "bg-rose-500/15 text-rose-200 border border-rose-400/30 hover:bg-rose-500/25",
       },
       size: {
-        default: "h-10 px-4 py-2",
-        sm: "h-8 rounded-md px-3 text-xs",
-        lg: "h-11 rounded-lg px-6 text-sm",
+        default: "h-10 px-5 py-2",
+        sm: "h-8 px-3.5 text-xs",
+        lg: "h-11 px-6 text-sm",
         icon: "h-9 w-9",
       },
     },

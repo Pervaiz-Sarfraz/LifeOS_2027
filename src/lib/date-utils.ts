@@ -14,6 +14,11 @@ export function safeTimezone(tz: string | null | undefined): string {
   }
 }
 
+/** Treat only scores at the low end of the app's 1–5 self-rating scale as low. */
+export function isLowSelfRating(score: number | null): boolean {
+  return score !== null && score <= 2;
+}
+
 /**
  * Returns the user's current local date as YYYY-MM-DD in their configured timezone.
  */

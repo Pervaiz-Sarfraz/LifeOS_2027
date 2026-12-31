@@ -1,8 +1,12 @@
 import { test, expect, type Page } from "@playwright/test";
+import { randomUUID } from "node:crypto";
+import { createClient } from "@supabase/supabase-js";
 
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 const emailA = process.env.TEST_USER_A_EMAIL;
 const passwordA = process.env.TEST_USER_A_PASSWORD;
-const canRunAuthE2E = Boolean(emailA && passwordA);
+const canRunAuthE2E = Boolean(supabaseUrl && supabaseAnonKey && emailA && passwordA);
 
 const NAV_DESTINATIONS = [
   { label: "Dashboard", path: "/dashboard", heading: /Good day/i },
@@ -26,11 +30,43 @@ async function loginAsTestUser(page: Page) {
   await page.getByLabel(/email/i).fill(emailA!);
   await page.getByLabel(/password/i).fill(passwordA!);
   await page.getByRole("button", { name: /sign in/i }).click();
-  await expect(page).toHaveURL(/\/dashboard/, { timeout: 20_000 });
+
+  // Retry once if the browser encounters a transient network error ("Failed to fetch")
+  const networkAlert = page.getByRole("alert").filter({ hasText: /Failed to fetch/i });
+  const outcome = await Promise.race([
+    page.waitForURL(/\/dashboard/, { timeout: 30_000 }).then(() => "ok" as const),
+    networkAlert.waitFor({ state: "visible", timeout: 30_000 }).then(() => "network_error" as const),
+  ]).catch(() => "timeout" as const);
+
+  if (outcome === "network_error") {
+    await page.getByRole("button", { name: /sign in/i }).click();
+  }
+  await expect(page).toHaveURL(/\/dashboard/, { timeout: 40_000 });
+}
+
+async function makeAuthenticatedCleanupClient(storageKey: string) {
+  const client = createClient(supabaseUrl!, supabaseAnonKey!, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+      storageKey,
+    },
+  });
+  const { error } = await client.auth.signInWithPassword({ email: emailA!, password: passwordA! });
+  if (error) throw new Error(`Could not authenticate E2E cleanup client: ${error.message}`);
+  return client;
+}
+
+function throwOnCleanupError(error: { message: string } | null) {
+  if (error) throw new Error(`Could not clean up E2E data: ${error.message}`);
 }
 
 test.describe("Authenticated LifeOS 2027 E2E Flows", () => {
-  test.skip(!canRunAuthE2E, "TEST_USER_A_EMAIL / TEST_USER_A_PASSWORD not configured");
+  test.skip(
+    !canRunAuthE2E,
+    "Supabase URL/anon key or TEST_USER_A credentials not configured"
+  );
 
   test("login, desktop sidebar navigation (14 routes), dashboard metrics, and logout", async ({
     page,
@@ -103,169 +139,242 @@ test.describe("Authenticated LifeOS 2027 E2E Flows", () => {
   test("Tasks CRUD: create, persist on reload, complete, reopen, and archive cleanup", async ({
     page,
   }) => {
-    const title = `E2E Task ${Date.now()}`;
-    await loginAsTestUser(page);
-    await page.goto("/tasks");
+    const title = `E2E Task ${randomUUID()}`;
+    const cleanupClient = await makeAuthenticatedCleanupClient(`e2e-task-${randomUUID()}`);
+    try {
+      await loginAsTestUser(page);
+      await page.goto("/tasks");
 
-    // Create
-    await page.getByRole("button", { name: /add task/i }).click();
-    await page.locator("#task-title").fill(title);
-    await page.getByRole("button", { name: /save task/i }).click();
-    await expect(page.getByText(title)).toBeVisible();
+      // Create
+      await page.getByRole("button", { name: /add task/i }).click();
+      await page.locator("#task-title").fill(title);
+      await page.getByRole("button", { name: /save task/i }).click();
+      await expect(page.getByText(title)).toBeVisible();
 
-    // Persist after reload
-    await page.reload();
-    await expect(page.getByText(title)).toBeVisible();
+      // Persist after reload
+      await page.reload();
+      await expect(page.getByText(title)).toBeVisible();
 
-    // Complete task
-    const taskRow = page.locator("div.rounded-xl").filter({ hasText: title }).first();
-    await taskRow.getByRole("button", { name: /complete task/i }).click();
-    await page.getByRole("button", { name: "Completed", exact: true }).click();
-    await expect(page.getByText(title)).toBeVisible();
+      // Complete task
+      const taskRow = page.locator("div.rounded-xl").filter({ hasText: title }).first();
+      await taskRow.getByRole("button", { name: /complete task/i }).click();
+      await page.getByRole("button", { name: "Completed", exact: true }).click();
+      await expect(page.getByText(title)).toBeVisible();
 
-    // Reopen task
-    const completedRow = page.locator("div.rounded-xl").filter({ hasText: title }).first();
-    await completedRow.getByRole("button", { name: /reopen task/i }).click();
+      // Reopen task
+      const completedRow = page.locator("div.rounded-xl").filter({ hasText: title }).first();
+      await completedRow.getByRole("button", { name: /reopen task/i }).click();
 
-    // Archive cleanup (allow remote Supabase roundtrip + Next.js revalidatePath)
-    await page.getByRole("button", { name: "All", exact: true }).click();
-    const cleanupRow = page.locator("div.rounded-xl").filter({ hasText: title }).first();
-    await cleanupRow.getByRole("button", { name: /archive task/i }).click();
-    await expect(page.getByText(title)).toHaveCount(0, { timeout: 20_000 });
+      // Archive cleanup (allow remote Supabase roundtrip + Next.js revalidatePath)
+      await page.getByRole("button", { name: "All", exact: true }).click();
+      const cleanupRow = page.locator("div.rounded-xl").filter({ hasText: title }).first();
+      await cleanupRow.getByRole("button", { name: /archive task/i }).click();
+      await expect(page.getByText(title)).toHaveCount(0, { timeout: 20_000 });
+    } finally {
+      const { error } = await cleanupClient
+        .from("tasks")
+        .update({ archived_at: new Date().toISOString() })
+        .eq("title", title);
+      throwOnCleanupError(error);
+    }
   });
 
   test("Goals & Milestones CRUD: create, add milestone, toggle progress, reload, archive cleanup", async ({
     page,
   }) => {
-    const goalTitle = `E2E Goal ${Date.now()}`;
-    const milestoneTitle = `E2E Milestone ${Date.now()}`;
-    await loginAsTestUser(page);
-    await page.goto("/goals");
+    const goalTitle = `E2E Goal ${randomUUID()}`;
+    const milestoneTitle = `E2E Milestone ${randomUUID()}`;
+    const cleanupClient = await makeAuthenticatedCleanupClient(`e2e-goal-${randomUUID()}`);
+    try {
+      await loginAsTestUser(page);
+      await page.goto("/goals");
 
-    await page.getByRole("button", { name: /new goal/i }).click();
-    await page.locator("#goal-title").fill(goalTitle);
-    await page.getByRole("button", { name: /save goal/i }).click();
-    await expect(page.getByText(goalTitle)).toBeVisible();
+      await page.getByRole("button", { name: /new goal/i }).click();
+      await page.locator("#goal-title").fill(goalTitle);
+      await page.getByRole("button", { name: /save goal/i }).click();
+      await expect(page.getByText(goalTitle)).toBeVisible();
 
-    const goalCard = page.locator("div.rounded-xl").filter({ hasText: goalTitle }).first();
+      const goalCard = page.locator('[data-slot="card"]').filter({ hasText: goalTitle }).first();
 
-    // Ensure milestones section is expanded
-    const addMilestoneInput = goalCard.getByPlaceholder("Add a milestone...");
-    if (!(await addMilestoneInput.isVisible())) {
-      await goalCard.getByRole("button", { name: /toggle milestones/i }).click();
+      // Ensure milestones section is expanded
+      const addMilestoneInput = goalCard.getByPlaceholder("Add a milestone...");
+      if (!(await addMilestoneInput.isVisible())) {
+        await goalCard.getByRole("button", { name: /toggle milestones/i }).click();
+      }
+      await addMilestoneInput.fill(milestoneTitle);
+      await goalCard.getByRole("button", { name: "Add", exact: true }).click();
+      await expect(goalCard.getByText(milestoneTitle)).toBeVisible();
+
+      // Toggle milestone complete -> progress should become 100%
+      await goalCard.getByRole("button", { name: milestoneTitle }).click();
+      await expect(goalCard.getByText("100%")).toBeVisible();
+
+      // Reload persistence
+      await page.reload();
+      await expect(page.getByText(goalTitle)).toBeVisible();
+
+      // Archive cleanup
+      const reloadCard = page.locator('[data-slot="card"]').filter({ hasText: goalTitle }).first();
+      await reloadCard.getByRole("button", { name: /archive goal/i }).click();
+      await expect(page.getByText(goalTitle)).toHaveCount(0);
+    } finally {
+      const milestoneCleanup = await cleanupClient
+        .from("milestones")
+        .delete()
+        .eq("title", milestoneTitle);
+      throwOnCleanupError(milestoneCleanup.error);
+      const goalCleanup = await cleanupClient
+        .from("goals")
+        .update({ status: "archived", archived_at: new Date().toISOString() })
+        .eq("title", goalTitle);
+      throwOnCleanupError(goalCleanup.error);
     }
-    await addMilestoneInput.fill(milestoneTitle);
-    await goalCard.getByRole("button", { name: "Add", exact: true }).click();
-    await expect(goalCard.getByText(milestoneTitle)).toBeVisible();
-
-    // Toggle milestone complete -> progress should become 100%
-    await goalCard.getByRole("button", { name: milestoneTitle }).click();
-    await expect(goalCard.getByText("100%")).toBeVisible();
-
-    // Reload persistence
-    await page.reload();
-    await expect(page.getByText(goalTitle)).toBeVisible();
-
-    // Archive cleanup
-    const reloadCard = page.locator("div.rounded-xl").filter({ hasText: goalTitle }).first();
-    await reloadCard.getByRole("button", { name: /archive goal/i }).click();
-    await expect(page.getByText(goalTitle)).toHaveCount(0);
   });
 
   test("Habits CRUD: create, check off today, verify streak, reload, archive cleanup", async ({
     page,
   }) => {
-    const habitTitle = `E2E Habit ${Date.now()}`;
-    await loginAsTestUser(page);
-    await page.goto("/habits");
+    const habitTitle = `E2E Habit ${randomUUID()}`;
+    const cleanupClient = await makeAuthenticatedCleanupClient(`e2e-habit-${randomUUID()}`);
+    try {
+      await loginAsTestUser(page);
+      await page.goto("/habits");
 
-    await page.getByRole("button", { name: /new habit/i }).click();
-    await page.locator("#habit-title").fill(habitTitle);
-    await page.getByRole("button", { name: /save habit/i }).click();
-    await expect(page.getByText(habitTitle)).toBeVisible();
+      await page.getByRole("button", { name: /new habit/i }).click();
+      await page.locator("#habit-title").fill(habitTitle);
+      await page.getByRole("button", { name: /save habit/i }).click();
+      await expect(page.getByText(habitTitle)).toBeVisible();
 
-    const card = page.locator("div.rounded-xl").filter({ hasText: habitTitle }).first();
-    await card.getByRole("button", { name: /mark complete/i }).click();
-    await expect(card.getByText("1d")).toBeVisible();
+      const card = page.locator('[data-slot="card"]').filter({ hasText: habitTitle }).first();
+      await card.getByRole("button", { name: /mark complete/i }).click();
+      await expect(card.getByText("1d", { exact: true })).toBeVisible();
 
-    await page.reload();
-    const reloadCard = page.locator("div.rounded-xl").filter({ hasText: habitTitle }).first();
-    await expect(reloadCard).toBeVisible();
-    await expect(reloadCard.getByText("1d")).toBeVisible();
+      await page.reload();
+      const reloadCard = page.locator('[data-slot="card"]').filter({ hasText: habitTitle }).first();
+      await expect(reloadCard).toBeVisible();
+      await expect(reloadCard.getByText("1d", { exact: true })).toBeVisible();
 
-    // Archive cleanup
-    await reloadCard.getByRole("button", { name: /archive habit/i }).click();
-    await expect(page.getByText(habitTitle)).toHaveCount(0);
+      // Archive cleanup
+      await reloadCard.getByRole("button", { name: /archive habit/i }).click();
+      await expect(page.getByText(habitTitle)).toHaveCount(0);
+    } finally {
+      const { data: matchingHabits, error: lookupError } = await cleanupClient
+        .from("habits")
+        .select("id")
+        .eq("title", habitTitle);
+      throwOnCleanupError(lookupError);
+      const habitIds = (matchingHabits ?? []).map((habit) => habit.id);
+      if (habitIds.length > 0) {
+        const logCleanup = await cleanupClient
+          .from("habit_logs")
+          .delete()
+          .in("habit_id", habitIds);
+        throwOnCleanupError(logCleanup.error);
+        const habitCleanup = await cleanupClient
+          .from("habits")
+          .update({ is_active: false, archived_at: new Date().toISOString() })
+          .in("id", habitIds);
+        throwOnCleanupError(habitCleanup.error);
+      }
+    }
   });
 
   test("My Day activity: log, persist on reload, and delete cleanup", async ({ page }) => {
-    const actTitle = `E2E Activity ${Date.now()}`;
-    await loginAsTestUser(page);
-    await page.goto("/my-day");
+    const actTitle = `E2E Activity ${randomUUID()}`;
+    const cleanupClient = await makeAuthenticatedCleanupClient(`e2e-activity-${randomUUID()}`);
+    try {
+      await loginAsTestUser(page);
+      await page.goto("/my-day");
 
-    await page.getByRole("button", { name: /log activity/i }).click();
-    await page.locator("#act-title").fill(actTitle);
-    await page.locator("#act-duration").fill("45");
-    await page.getByRole("button", { name: /save activity/i }).click();
-    await expect(page.getByText(actTitle)).toBeVisible();
+      await page.getByRole("button", { name: /log activity/i }).click();
+      await page.locator("#act-title").fill(actTitle);
+      await page.locator("#act-duration").fill("45");
+      await page.getByRole("button", { name: /save activity/i }).click();
+      await expect(page.getByText(actTitle)).toBeVisible();
 
-    await page.reload();
-    await expect(page.getByText(actTitle)).toBeVisible();
+      await page.reload();
+      await expect(page.getByText(actTitle)).toBeVisible();
 
-    const card = page.locator("div.rounded-xl").filter({ hasText: actTitle }).first();
-    await card.getByRole("button", { name: /delete activity/i }).click();
-    await expect(page.getByText(actTitle)).toHaveCount(0);
+      const card = page.locator('[data-slot="card"]').filter({ hasText: actTitle }).first();
+      await card.getByRole("button", { name: /delete activity/i }).click();
+      await expect(page.getByText(actTitle)).toHaveCount(0);
+    } finally {
+      const { error } = await cleanupClient
+        .from("activity_entries")
+        .delete()
+        .eq("title", actTitle);
+      throwOnCleanupError(error);
+    }
   });
 
   test("Journal: create private entry, persist on reload, and delete cleanup", async ({
     page,
   }) => {
-    const entryTitle = `E2E Journal ${Date.now()}`;
-    await loginAsTestUser(page);
-    await page.goto("/journal");
+    const entryTitle = `E2E Journal ${randomUUID()}`;
+    const cleanupClient = await makeAuthenticatedCleanupClient(`e2e-journal-${randomUUID()}`);
+    try {
+      await loginAsTestUser(page);
+      await page.goto("/journal");
 
-    await page.getByRole("button", { name: /new entry/i }).click();
-    await page.locator("#j-title").fill(entryTitle);
-    await page.locator("#j-content").fill("Automated E2E private reflection check.");
-    await page.getByRole("button", { name: /save entry/i }).click();
-    await expect(page.getByText(entryTitle)).toBeVisible();
+      await page.getByRole("button", { name: /new entry/i }).click();
+      await page.locator("#j-title").fill(entryTitle);
+      await page.locator("#j-content").fill("Automated E2E private reflection check.");
+      await page.getByRole("button", { name: /save entry/i }).click();
+      await expect(page.getByText(entryTitle)).toBeVisible({ timeout: 25_000 });
 
-    await page.reload();
-    await expect(page.getByText(entryTitle)).toBeVisible();
+      await page.reload();
+      await expect(page.getByText(entryTitle)).toBeVisible({ timeout: 20_000 });
 
-    const card = page.locator("div.rounded-xl").filter({ hasText: entryTitle }).first();
-    await card.getByRole("button", { name: /delete entry/i }).click();
-    await expect(page.getByText(entryTitle)).toHaveCount(0);
+      const card = page.locator('[data-slot="card"]').filter({ hasText: entryTitle }).first();
+      await card.getByRole("button", { name: /delete entry/i }).click();
+      await expect(page.getByText(entryTitle)).toHaveCount(0, { timeout: 20_000 });
+    } finally {
+      const { error } = await cleanupClient
+        .from("journal_entries")
+        .delete()
+        .eq("title", entryTitle);
+      throwOnCleanupError(error);
+    }
   });
 
   test("Focus Room: start, pause, resume, interruption, and finish session", async ({
     page,
   }) => {
-    await loginAsTestUser(page);
-    await page.goto("/focus");
+    const note = `E2E Focus ${randomUUID()}`;
+    const cleanupClient = await makeAuthenticatedCleanupClient(`e2e-focus-${randomUUID()}`);
+    try {
+      await loginAsTestUser(page);
+      await page.goto("/focus");
 
-    // If a previous interrupted run left an active session, finish it first so Start Focus is available
-    const finishBtn = page.getByRole("button", { name: /finish & save/i });
-    if (await finishBtn.isVisible({ timeout: 2_000 }).catch(() => false)) {
-      await finishBtn.click();
+      // An active session may belong to the user, so leave it untouched and fail clearly.
       await expect(page.getByText("READY")).toBeVisible();
+
+      await page.locator("#focus-notes").fill(note);
+      await page.getByRole("button", { name: /start focus/i }).click();
+      await expect(page.getByText("RUNNING")).toBeVisible();
+
+      await page.getByRole("button", { name: /pause/i }).click();
+      await expect(page.getByText("PAUSED")).toBeVisible();
+
+      await page.getByRole("button", { name: /resume/i }).click();
+      await expect(page.getByText("RUNNING")).toBeVisible();
+
+      await page.getByRole("button", { name: /interruption/i }).click();
+      await page.getByRole("button", { name: /finish & save/i }).click();
+      await expect(page.getByText("READY")).toBeVisible();
+      await expect(page.getByText(note)).toBeVisible();
+    } finally {
+      const sessionCleanup = await cleanupClient
+        .from("focus_sessions")
+        .delete()
+        .eq("notes", note);
+      throwOnCleanupError(sessionCleanup.error);
+      const activityCleanup = await cleanupClient
+        .from("activity_entries")
+        .delete()
+        .eq("title", `Focus: ${note.slice(0, 120)}`);
+      throwOnCleanupError(activityCleanup.error);
     }
-
-    const note = `E2E Focus ${Date.now()}`;
-    await page.locator("#focus-notes").fill(note);
-    await page.getByRole("button", { name: /start focus/i }).click();
-    await expect(page.getByText("RUNNING")).toBeVisible();
-
-    await page.getByRole("button", { name: /pause/i }).click();
-    await expect(page.getByText("PAUSED")).toBeVisible();
-
-    await page.getByRole("button", { name: /resume/i }).click();
-    await expect(page.getByText("RUNNING")).toBeVisible();
-
-    await page.getByRole("button", { name: /interruption/i }).click();
-    await page.getByRole("button", { name: /finish & save/i }).click();
-    await expect(page.getByText("READY")).toBeVisible();
-    await expect(page.getByText(note)).toBeVisible();
   });
 
   test("AI Tracker manual mode produces editable draft without auto-saving", async ({

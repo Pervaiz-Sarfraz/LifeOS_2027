@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { Plus, Flame, CheckCircle2, Circle, Archive } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -35,8 +35,13 @@ export function HabitsClient({
   const [showForm, setShowForm] = useState(false);
   const [freqType, setFreqType] = useState<"daily" | "weekdays">("daily");
   const [selectedDays, setSelectedDays] = useState<number[]>([1, 2, 3, 4, 5]);
+  const [localHabits, setLocalHabits] = useState<Habit[]>(habits);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+
+  useEffect(() => {
+    setLocalHabits(habits);
+  }, [habits]);
 
   function toggleDay(day: number) {
     setSelectedDays((prev) =>
@@ -65,6 +70,12 @@ export function HabitsClient({
       if (!res.success) {
         setError(res.error ?? "Could not create habit.");
         return;
+      }
+      if (res.data) {
+        const created = res.data;
+        setLocalHabits((prev) =>
+          prev.some((h) => h.id === created.id) ? prev : [created, ...prev]
+        );
       }
       form.reset();
       setShowForm(false);
@@ -162,7 +173,7 @@ export function HabitsClient({
         </Card>
       ) : null}
 
-      {habits.length === 0 ? (
+      {localHabits.length === 0 ? (
         <EmptyState
           icon={Flame}
           title="No habits tracked yet"
@@ -170,7 +181,7 @@ export function HabitsClient({
         />
       ) : (
         <div className="grid gap-3">
-          {habits.map((habit) => {
+          {localHabits.map((habit) => {
             const hLogs = logs.filter((l) => l.habit_id === habit.id);
             const todayLog = hLogs.find((l) => l.log_date === todayStr);
             const doneToday = Boolean(todayLog?.completed);

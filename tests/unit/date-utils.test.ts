@@ -4,10 +4,19 @@ import {
   calculateGoalProgress,
   calculateHabitStreak,
   getLocalDateString,
+  isLowSelfRating,
   isHabitScheduledOnDate,
 } from "@/lib/date-utils";
 
 describe("date-utils", () => {
+  it("classifies low self-ratings on the 1–5 scale without treating every score as low", () => {
+    expect(isLowSelfRating(null)).toBe(false);
+    expect(isLowSelfRating(1)).toBe(true);
+    expect(isLowSelfRating(2)).toBe(true);
+    expect(isLowSelfRating(3)).toBe(false);
+    expect(isLowSelfRating(5)).toBe(false);
+  });
+
   it("computes local date in Asia/Karachi across UTC midnight boundary", () => {
     // 2026-12-29T20:00:00Z is 2026-12-30T01:00:00+05:00 in Asia/Karachi
     const utcDate = new Date("2026-12-29T20:00:00Z");

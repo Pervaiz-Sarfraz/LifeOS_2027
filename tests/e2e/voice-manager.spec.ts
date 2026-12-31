@@ -31,7 +31,7 @@ test.describe("Voice-First AI Life Manager — Auth Guards & Flows", () => {
     await page.getByLabel(/email/i).fill(emailA!);
     await page.getByLabel(/password/i).fill(passwordA!);
     await page.getByRole("button", { name: /sign in/i }).click();
-    await expect(page).toHaveURL(/\/dashboard/, { timeout: 20_000 });
+    await expect(page).toHaveURL(/\/dashboard/, { timeout: 40_000 });
 
     await page.goto("/ai-tracker");
     await page.getByRole("button", { name: /daily voice manager/i }).click();

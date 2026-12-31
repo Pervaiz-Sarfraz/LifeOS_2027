@@ -74,6 +74,7 @@ export function AITrackerClient({
     conversationId: string | null;
     localDate: string;
     analysis: DailyAnalysisResponse;
+    requestId: string;
   } | null>(null);
   const [dailyError, setDailyError] = useState<string | null>(null);
   const [dailySuccess, setDailySuccess] = useState<string | null>(null);
@@ -123,12 +124,14 @@ export function AITrackerClient({
     setSaving(true);
     setError(null);
     setSuccess(null);
+    const requestId = crypto.randomUUID();
 
     try {
       const res = await fetch("/api/ai/confirm", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          request_id: requestId,
           goal_id: selectedGoalId || null,
           drafts,
         }),
@@ -153,6 +156,7 @@ export function AITrackerClient({
 
   async function handleAnalyzeDaily() {
     if (!transcript.trim()) return;
+    const requestId = crypto.randomUUID();
     setAnalyzing(true);
     setDailyError(null);
     setDailySuccess(null);
@@ -162,7 +166,7 @@ export function AITrackerClient({
       const res = await fetch("/api/ai/analyze", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ transcript: transcript.trim() }),
+        body: JSON.stringify({ transcript: transcript.trim(), request_id: requestId }),
       });
       const json = await res.json();
       if (!res.ok) {
@@ -173,6 +177,7 @@ export function AITrackerClient({
         conversationId: json.conversationId ?? null,
         localDate: json.localDate,
         analysis: json.analysis as DailyAnalysisResponse,
+        requestId,
       });
     } catch {
       setDailyError("Network error during daily analysis.");
@@ -470,6 +475,7 @@ export function AITrackerClient({
               analysis={dailyResult.analysis}
               conversationId={dailyResult.conversationId}
               logDate={dailyResult.localDate}
+              requestId={dailyResult.requestId}
               onApplied={(msg) => {
                 setDailySuccess(msg);
                 setDailyResult(null);

@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -30,14 +31,22 @@ function makeAnonClient(storageKey: string) {
   });
 }
 
+async function signInCleanupClient(client: ReturnType<typeof makeAnonClient>) {
+  const { error } = await client.auth.signInWithPassword({
+    email: emailA!,
+    password: passwordA!,
+  });
+  if (error) throw new Error(`Could not authenticate E2E cleanup client: ${error.message}`);
+}
+
 test.describe("Phase 2 E2E Coverage — Finance, Calendar, Vision, Reviews, Settings", () => {
   test.skip(!canRunPhase2, "Supabase URL/anon key or TEST_USER_A credentials not configured");
 
   test("Finance: create goal & income entry, persist, verify isolation from User B, and cleanup", async ({
     page,
   }) => {
-    const goalTitle = `E2E Savings ${Date.now()}`;
-    const entryTitle = `E2E Income ${Date.now()}`;
+    const goalTitle = `E2E Savings ${randomUUID()}`;
+    const entryTitle = `E2E Income ${randomUUID()}`;
     const clientA = makeAnonClient("e2e-p2-finance-a");
 
     try {
@@ -58,6 +67,7 @@ test.describe("Phase 2 E2E Coverage — Finance, Calendar, Vision, Reviews, Sett
       await entryForm.locator('input[name="title"]').fill(entryTitle);
       await entryForm.locator('input[name="amount"]').fill("12345");
       await entryForm.getByRole("button", { name: /save entry/i }).click();
+      await expect(page.getByText(entryTitle)).toBeVisible();
 
       // Verify persistence on reload (both summary KPI and Recent Income ledger)
       await page.reload();
@@ -85,30 +95,29 @@ test.describe("Phase 2 E2E Coverage — Finance, Calendar, Vision, Reviews, Sett
         expect(leakedIncome.data ?? []).toHaveLength(0);
       }
     } finally {
-      const signA = await clientA.auth.signInWithPassword({
-        email: emailA!,
-        password: passwordA!,
-      });
-      if (!signA.error) {
-        await clientA.from("income_entries").delete().eq("title", entryTitle);
-        await clientA.from("financial_goals").delete().eq("title", goalTitle);
-      }
+      await signInCleanupClient(clientA);
+      const incomeCleanup = await clientA.from("income_entries").delete().eq("title", entryTitle);
+      expect(incomeCleanup.error).toBeNull();
+      const goalCleanup = await clientA.from("financial_goals").delete().eq("title", goalTitle);
+      expect(goalCleanup.error).toBeNull();
     }
   });
 
   test("Calendar: validate start/end constraint, create local event, persist, and cleanup", async ({
     page,
   }) => {
-    const eventTitle = `E2E Event ${Date.now()}`;
+    const eventTitle = `E2E Event ${randomUUID()}`;
     const clientA = makeAnonClient("e2e-p2-calendar-a");
 
     try {
       await login(page, emailA!, passwordA!);
       await page.goto("/calendar");
 
-      // Honest local mode badge without Google OAuth
+      // Honest Google Calendar integration status badge
       await expect(page.getByText(/Google Calendar Integration/i)).toBeVisible();
-      await expect(page.getByText(/Not configured/i)).toBeVisible();
+      await expect(
+        page.getByText(/^(Connected|Not configured|OAuth configured|Reconnect required)$/i)
+      ).toBeVisible();
 
       // Invalid end-before-start must show error alert
       await page.locator('input[name="title"]').fill(`${eventTitle} Invalid`);
@@ -128,41 +137,48 @@ test.describe("Phase 2 E2E Coverage — Finance, Calendar, Vision, Reviews, Sett
       await page.reload();
       await expect(page.getByText(eventTitle)).toBeVisible();
     } finally {
-      const signA = await clientA.auth.signInWithPassword({
-        email: emailA!,
-        password: passwordA!,
-      });
-      if (!signA.error) {
-        await clientA.from("calendar_events").delete().eq("title", eventTitle);
-      }
+      await signInCleanupClient(clientA);
+      const cleanup = await clientA.from("calendar_events").delete().eq("title", eventTitle);
+      expect(cleanup.error).toBeNull();
     }
   });
 
   test("Vision Board: create item, persist on reload, and archive cleanup", async ({
     page,
   }) => {
-    const title = `E2E Vision ${Date.now()}`;
-    await login(page, emailA!, passwordA!);
-    await page.goto("/vision-board");
+    const title = `E2E Vision ${randomUUID()}`;
+    const clientA = makeAnonClient(`e2e-p2-vision-${randomUUID()}`);
 
-    await page.getByRole("button", { name: /add vision item/i }).click();
-    await page.locator("#v-title").fill(title);
-    await page.locator("#v-desc").fill("Build reliable AI systems in 2027.");
-    await page.getByRole("button", { name: /save item/i }).click();
-    await expect(page.getByText(title)).toBeVisible();
+    try {
+      await login(page, emailA!, passwordA!);
+      await page.goto("/vision-board");
 
-    await page.reload();
-    await expect(page.getByText(title)).toBeVisible();
+      await page.getByRole("button", { name: /add vision item/i }).click();
+      await page.locator("#v-title").fill(title);
+      await page.locator("#v-desc").fill("Build reliable AI systems in 2027.");
+      await page.getByRole("button", { name: /save item/i }).click();
+      await expect(page.getByText(title)).toBeVisible();
 
-    const card = page.locator("div.rounded-xl").filter({ hasText: title }).first();
-    await card.getByRole("button", { name: /archive vision item/i }).click();
-    await expect(page.getByText(title)).toHaveCount(0);
+      await page.reload();
+      await expect(page.getByText(title)).toBeVisible();
+
+      const card = page.locator('[data-slot="card"]').filter({ hasText: title }).first();
+      await card.getByRole("button", { name: /archive vision item/i }).click();
+      await expect(page.getByText(title)).toHaveCount(0);
+    } finally {
+      await signInCleanupClient(clientA);
+      const cleanup = await clientA
+        .from("vision_items")
+        .update({ archived_at: new Date().toISOString() })
+        .eq("title", title);
+      expect(cleanup.error).toBeNull();
+    }
   });
 
   test("Reviews: create weekly review, persist on reload, and cleanup", async ({
     page,
   }) => {
-    const winsText = `E2E Review Win ${Date.now()}`;
+    const winsText = `E2E Review Win ${randomUUID()}`;
     const clientA = makeAnonClient("e2e-p2-review-a");
 
     try {
@@ -177,13 +193,9 @@ test.describe("Phase 2 E2E Coverage — Finance, Calendar, Vision, Reviews, Sett
       await page.reload();
       await expect(page.getByText(winsText)).toBeVisible();
     } finally {
-      const signA = await clientA.auth.signInWithPassword({
-        email: emailA!,
-        password: passwordA!,
-      });
-      if (!signA.error) {
-        await clientA.from("weekly_reviews").delete().eq("wins", winsText);
-      }
+      await signInCleanupClient(clientA);
+      const cleanup = await clientA.from("weekly_reviews").delete().eq("wins", winsText);
+      expect(cleanup.error).toBeNull();
     }
   });
 
@@ -191,8 +203,9 @@ test.describe("Phase 2 E2E Coverage — Finance, Calendar, Vision, Reviews, Sett
     page,
   }) => {
     const clientA = makeAnonClient("e2e-p2-settings-a");
-    let originalName: string | null = null;
-    const tempName = `E2E Tester ${Date.now()}`;
+    let originalName: string | null | undefined;
+    let testUserId: string | undefined;
+    const tempName = `E2E Tester ${randomUUID()}`;
 
     try {
       const signA = await clientA.auth.signInWithPassword({
@@ -200,10 +213,12 @@ test.describe("Phase 2 E2E Coverage — Finance, Calendar, Vision, Reviews, Sett
         password: passwordA!,
       });
       expect(signA.error).toBeNull();
+      testUserId = signA.data.user?.id;
+      expect(testUserId).toBeTruthy();
       const profileRes = await clientA
         .from("profiles")
         .select("display_name")
-        .eq("id", signA.data.user!.id)
+        .eq("id", testUserId!)
         .single();
       originalName = profileRes.data?.display_name ?? null;
 
@@ -227,15 +242,13 @@ test.describe("Phase 2 E2E Coverage — Finance, Calendar, Vision, Reviews, Sett
       expect(exported.data?.tasks).toBeDefined();
       expect(exported.data?.financial_goals).toBeDefined();
     } finally {
-      const signA = await clientA.auth.signInWithPassword({
-        email: emailA!,
-        password: passwordA!,
-      });
-      if (!signA.error) {
-        await clientA
+      await signInCleanupClient(clientA);
+      if (originalName !== undefined && testUserId) {
+        const cleanup = await clientA
           .from("profiles")
           .update({ display_name: originalName })
-          .eq("id", signA.data.user!.id);
+          .eq("id", testUserId);
+        expect(cleanup.error).toBeNull();
       }
     }
   });

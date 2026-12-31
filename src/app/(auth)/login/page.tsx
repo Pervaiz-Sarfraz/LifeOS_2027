@@ -52,7 +52,7 @@ function LoginForm() {
     <div className="flex min-h-screen items-center justify-center bg-[#06090f] px-4 py-12 lifeos-glow">
       <Card className="w-full max-w-md border-slate-800/90 bg-[#0c121b]">
         <CardHeader className="items-center text-center">
-          <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-xl border border-emerald-500/40 bg-emerald-500/15 text-emerald-400">
+          <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-xl bg-[#c7f042] text-[#0c0e09] shadow-[0_8px_20px_-8px_rgba(199,240,66,0.6)]">
             <Compass className="h-5 w-5" />
           </div>
           <CardTitle className="text-xl">Sign in to LifeOS 2027</CardTitle>
@@ -84,7 +84,7 @@ function LoginForm() {
                 <Label htmlFor="password">Password</Label>
                 <Link
                   href="/forgot-password"
-                  className="text-xs text-emerald-400 hover:underline"
+                  className="text-xs text-[#c7f042] hover:underline"
                 >
                   Forgot password?
                 </Link>
@@ -107,7 +107,7 @@ function LoginForm() {
 
             <p className="pt-2 text-center text-xs text-slate-400">
               Don&apos;t have a workspace yet?{" "}
-              <Link href="/signup" className="font-medium text-emerald-400 hover:underline">
+              <Link href="/signup" className="font-medium text-[#c7f042] hover:underline">
                 Create account
               </Link>
             </p>

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { createHash } from "node:crypto";
 import { z } from "zod";
 import { getWorkspaceContext } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
@@ -13,6 +14,7 @@ import type { WorkspaceAIContext } from "@/lib/ai/types";
 
 const analyzeRequestSchema = z.object({
   transcript: z.string().trim().min(1, "Please provide a transcript or update.").max(12000),
+  request_id: z.string().uuid(),
 });
 
 export async function POST(request: Request) {
@@ -48,6 +50,36 @@ export async function POST(request: Request) {
 
   const localDate = getLocalDateString(new Date(), ctx.timezone);
   const nowIso = new Date().toISOString();
+  const requestHash = createHash("sha256")
+    .update(JSON.stringify({ transcript: parsed.data.transcript }))
+    .digest("hex");
+
+  const { data: priorReceipt, error: receiptError } = await supabase
+    .from("ai_request_receipts")
+    .select("request_hash, response")
+    .eq("workspace_id", ctx.workspaceId)
+    .eq("operation", "analyze")
+    .eq("request_id", parsed.data.request_id)
+    .maybeSingle();
+  if (receiptError) {
+    logServerEvent("error", "ai_analysis_receipt_lookup_failed", {
+      message: receiptError.message,
+    });
+    return NextResponse.json({ error: "Could not check the analysis request. Please retry." }, { status: 500 });
+  }
+  if (priorReceipt?.response) {
+    if (priorReceipt.request_hash !== requestHash) {
+      return NextResponse.json(
+        { error: "This request ID belongs to a different transcript. Start a new analysis." },
+        { status: 409 }
+      );
+    }
+    return NextResponse.json({
+      ...(priorReceipt.response as Record<string, unknown>),
+      requestId: parsed.data.request_id,
+      replayed: true,
+    });
+  }
 
   // Context-aware workspace retrieval (EXCLUDES journal entries & financial data by default!)
   const [
@@ -116,50 +148,39 @@ export async function POST(request: Request) {
       workspaceContext,
     });
 
-    // Save conversation history draft (status: pending_review)
-    let conversationId: string | null = null;
-    const { data: conv } = await supabase
-      .from("ai_conversations")
-      .insert({
-        workspace_id: ctx.workspaceId,
-        title: `Daily Update — ${localDate}`,
-      })
-      .select("id")
-      .single();
-
-    if (conv?.id) {
-      conversationId = conv.id;
-      await supabase.from("ai_messages").insert([
+    const { data: persisted, error: persistError } = await supabase.rpc(
+      "persist_ai_analysis",
+      {
+        p_workspace_id: ctx.workspaceId,
+        p_request_id: parsed.data.request_id,
+        p_request_hash: requestHash,
+        p_transcript: parsed.data.transcript,
+        p_local_date: localDate,
+        p_provider: provider.name,
+        p_status: provider.getStatus(),
+        p_analysis: analysis,
+      }
+    );
+    if (persistError || !persisted?.response) {
+      logServerEvent("error", "ai_analysis_persistence_failed", {
+        provider: provider.name,
+        message: persistError?.message ?? "missing persistence response",
+      });
+      return NextResponse.json(
         {
-          workspace_id: ctx.workspaceId,
-          conversation_id: conv.id,
-          role: "user",
-          content: parsed.data.transcript,
-          metadata: { log_date: localDate, kind: "daily_voice_update" },
+          error: persistError?.code === "22023"
+            ? "This request ID belongs to a different transcript. Start a new analysis."
+            : "Could not save the analysis. Retry using the same request ID.",
+          requestId: parsed.data.request_id,
         },
-        {
-          workspace_id: ctx.workspaceId,
-          conversation_id: conv.id,
-          role: "assistant",
-          content: analysis.summary,
-          metadata: {
-            kind: "daily_analysis",
-            status: "pending_review",
-            provider: provider.name,
-            model: provider.getStatus().model,
-            log_date: localDate,
-            analysis,
-          },
-        },
-      ]);
+        { status: persistError?.code === "22023" ? 409 : 500 }
+      );
     }
 
     return NextResponse.json({
-      conversationId,
-      localDate,
-      provider: provider.name,
-      status: provider.getStatus(),
-      analysis,
+      ...(persisted.response as Record<string, unknown>),
+      requestId: parsed.data.request_id,
+      replayed: Boolean(persisted.replayed),
     });
   } catch (err) {
     logServerEvent("error", "ai_daily_analyze_failed", {

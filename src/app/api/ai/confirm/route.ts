@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { createHash } from "node:crypto";
 import { getWorkspaceContext } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import {
@@ -12,8 +13,10 @@ import {
   checkDistributedRateLimit,
   rateLimitExceededResponse,
 } from "@/lib/security/rate-limit";
+import { logServerEvent } from "@/lib/security/logger";
 
 const confirmPayloadSchema = z.object({
+  request_id: z.string().uuid(),
   goal_id: optionalUuidSchema,
   drafts: z
     .array(
@@ -58,73 +61,42 @@ export async function POST(request: Request) {
     return rateLimitExceededResponse(rl);
   }
 
-  let savedActivities = 0;
-  let savedTasks = 0;
-  let savedMilestones = 0;
+  const confirmation = {
+    goal_id: parsed.data.goal_id ?? null,
+    drafts: parsed.data.drafts,
+  };
+  const requestHash = createHash("sha256").update(JSON.stringify(confirmation)).digest("hex");
+  const { data: result, error } = await supabase.rpc("confirm_ai_drafts", {
+    p_workspace_id: ctx.workspaceId,
+    p_request_id: parsed.data.request_id,
+    p_request_hash: requestHash,
+    p_goal_id: parsed.data.goal_id ?? null,
+    p_drafts: parsed.data.drafts,
+  });
 
-  for (const draft of parsed.data.drafts) {
-    if (draft.kind === "activity") {
-      const { error } = await supabase.from("activity_entries").insert({
-        workspace_id: ctx.workspaceId,
-        goal_id: parsed.data.goal_id ?? null,
-        title: draft.title,
-        description: draft.description ?? null,
-        activity_type: draft.activity_type,
-        status: draft.status,
-        activity_date: draft.activity_date,
-        duration_minutes: draft.duration_minutes ?? null,
-        occurred_at: new Date().toISOString(),
-        source: "ai_chat",
-        source_metadata: draft.confidence_note
-          ? { confidence_note: draft.confidence_note }
-          : null,
-      });
-      if (error) {
-        return NextResponse.json({ error: error.message }, { status: 400 });
-      }
-      savedActivities++;
-    } else if (draft.kind === "task") {
-      const { error } = await supabase.from("tasks").insert({
-        workspace_id: ctx.workspaceId,
-        goal_id: parsed.data.goal_id ?? null,
-        title: draft.title,
-        description: draft.description ?? null,
-        priority: draft.priority,
-        status: "todo",
-        due_at: draft.due_date ? new Date(`${draft.due_date}T12:00:00Z`).toISOString() : null,
-      });
-      if (error) {
-        return NextResponse.json({ error: error.message }, { status: 400 });
-      }
-      savedTasks++;
-    } else if (draft.kind === "milestone") {
-      if (!parsed.data.goal_id) {
-        return NextResponse.json(
-          { error: "Please select a goal before saving milestone drafts." },
-          { status: 400 }
-        );
-      }
-      const { error } = await supabase.from("milestones").insert({
-        workspace_id: ctx.workspaceId,
-        goal_id: parsed.data.goal_id,
-        title: draft.title,
-        description: draft.description ?? null,
-        due_date: draft.suggested_due_date ?? null,
-        status: "pending",
-      });
-      if (error) {
-        return NextResponse.json({ error: error.message }, { status: 400 });
-      }
-      savedMilestones++;
-    }
+  if (error || !result?.response) {
+    logServerEvent("error", "ai_quick_confirm_failed", {
+      code: error?.code ?? "missing_result",
+      message: error?.message ?? "missing persistence response",
+    });
+    const requestConflict = error?.code === "22023";
+    const clientInputError = ["22023", "22P02", "23503", "23514"].includes(error?.code ?? "");
+    return NextResponse.json(
+      {
+        error: clientInputError
+          ? requestConflict
+            ? "No drafts were saved. This request ID was reused or a linked record changed. Refresh and review the drafts."
+            : "No drafts were saved. A linked record is no longer available. Refresh and review the drafts."
+          : "No drafts were saved because of a temporary issue. Retry with the same request ID.",
+        requestId: parsed.data.request_id,
+      },
+      { status: requestConflict ? 409 : clientInputError ? 400 : 500 }
+    );
   }
 
   return NextResponse.json({
-    success: true,
-    saved: {
-      activities: savedActivities,
-      tasks: savedTasks,
-      milestones: savedMilestones,
-    },
+    ...(result.response as Record<string, unknown>),
+    requestId: parsed.data.request_id,
+    replayed: Boolean(result.replayed),
   });
 }
